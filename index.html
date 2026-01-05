@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>歩行可能距離の可視化（東京駅）</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+  </script>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+    }
+    input, button {
+      font-size: 1.1em;
+      padding: 8px;
+      margin: 6px;
+    }
+    #map {
+      height: 420px;
+      margin: 15px;
+    }
+    .result {
+      font-size: 1.2em;
+      margin: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>今日は東京駅からどこまで歩ける？</h2>
+
+<input type="number" id="stepsInput" placeholder="歩数" min="0">
+<input type="number" id="stepLengthInput" placeholder="歩幅 (m)" step="0.01">
+
+<br>
+<button onclick="calculate()">計算する</button>
+
+<div class="result" id="message"></div>
+
+<div id="map"></div>
+
+<script>
+/* ============================================
+   基準点：東京駅
+   ============================================ */
+const TOKYO_STATION = {
+  name: "東京駅",
+  lat: 35.681236,
+  lon: 139.767125
+};
+
+/* 目的地リスト */
+const DESTINATIONS = [
+  { name: "皇居外苑", lat: 35.6852, lon: 139.7528 },
+  { name: "日本橋", lat: 35.6841, lon: 139.7745 },
+  { name: "日比谷公園", lat: 35.6730, lon: 139.7560 }
+];
+
+let map, reachCircle;
+
+/* ============================================
+   初期化
+   ============================================ */
+window.onload = function () {
+  const saved = localStorage.getItem("stepLength");
+  document.getElementById("stepLengthInput").value =
+    saved ? Number(saved) : 0.7;
+
+  map = L.map("map").setView(
+    [TOKYO_STATION.lat, TOKYO_STATION.lon], 14
+  );
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  L.marker([TOKYO_STATION.lat, TOKYO_STATION.lon])
+    .addTo(map)
+    .bindPopup("東京駅（基準点）")
+    .openPopup();
+
+  DESTINATIONS.forEach(d => {
+    L.marker([d.lat, d.lon])
+      .addTo(map)
+      .bindPopup(d.name);
+  });
+};
+
+/* ============================================
+   計算と判定
+   ============================================ */
+function calculate() {
+  const steps = Number(document.getElementById("stepsInput").value);
+  const stepLength = Number(document.getElementById("stepLengthInput").value);
+
+  if (isNaN(steps) || isNaN(stepLength)) return;
+
+  localStorage.setItem("stepLength", stepLength);
+
+  const distance_m = steps * stepLength;
+
+  if (reachCircle) map.removeLayer(reachCircle);
+  reachCircle = L.circle(
+    [TOKYO_STATION.lat, TOKYO_STATION.lon],
+    {
+      radius: distance_m,
+      color: "blue",
+      fillOpacity: 0.2
+    }
+  ).addTo(map);
+
+  let messages = [];
+  DESTINATIONS.forEach(d => {
+    const dist = map.distance(
+      [TOKYO_STATION.lat, TOKYO_STATION.lon],
+      [d.lat, d.lon]
+    );
+
+    if (dist <= distance_m) {
+      messages.push(`✔ ${d.name} まで歩けます`);
+    } else {
+      messages.push(
+        `△ ${d.name} まであと ${Math.round(dist - distance_m)} m`
+      );
+    }
+  });
+
+  document.getElementById("message").innerHTML =
+    `歩行可能距離：約 ${Math.round(distance_m)} m<br><br>` +
+    messages.join("<br>");
+}
+</script>
+
+</body>
+</html>
